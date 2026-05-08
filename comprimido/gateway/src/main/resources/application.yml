@@ -1,0 +1,33 @@
+server:
+  port: 9090
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      routes:
+        - id: clientes-service
+          uri: http://localhost:8081
+          predicates:
+            - Path=/clientes/**
+
+        - id: barberos-service
+          uri: http://localhost:8082
+          predicates:
+            - Path=/barberos/**
+
+        - id: servicios-service
+          uri: http://localhost:8083
+          predicates:
+            - Path=/servicios/**
+
+        - id: citas-service
+          uri: http://localhost:8084
+          predicates:
+            - Path=/citas/**
+
+        - id: pagos-service
+          uri: http://localhost:8085
+          predicates:
+            - Path=/pagos/**
