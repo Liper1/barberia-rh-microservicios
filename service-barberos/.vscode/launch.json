@@ -1,0 +1,21 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "ServiceBarberosApplication",
+            "request": "launch",
+            "mainClass": "com.barberia.service_barberos.ServiceBarberosApplication",
+            "projectName": ""
+        },
+        {
+            "type": "java",
+            "name": "Spring Boot-ServiceBarberosApplication<service-barberos>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.barberia.service_barberos.ServiceBarberosApplication",
+            "projectName": "service-barberos",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env"
+        }
+    ]
+}
