@@ -24,26 +24,40 @@ Sistema de agendamiento para una barbería desarrollado con arquitectura de micr
 
 ## Requisitos
 
-- Java 17+
+- Java 21
 - Maven 3.8+
-- MySQL 8 corriendo en `localhost:3306` (usuario: `root`, contraseña vacía)
-
-Las bases de datos se crean automáticamente al levantar cada servicio.
+- XAMPP con MySQL corriendo en `localhost:3306` (usuario: `root`, contraseña vacía)
+- VS Code con **Spring Boot Extension Pack** instalado
 
 ---
 
-## Guía de Ejecución
+## Paso 1 — Importar las bases de datos
 
-Levantar cada microservicio en el siguiente orden (en terminales separadas):
+Las bases de datos con datos de prueba se encuentran en la carpeta `base_de_datos/`.
 
-```bash
-cd service-clientes  && mvn spring-boot:run
-cd service-barberos  && mvn spring-boot:run
-cd service-servicios && mvn spring-boot:run
-cd service-pagos     && mvn spring-boot:run
-cd service-citas     && mvn spring-boot:run
-cd gateway           && mvn spring-boot:run
-```
+1. Iniciar XAMPP y activar el módulo **MySQL**
+2. Abrir `http://localhost/phpmyadmin`
+3. Para cada archivo `.sql` de la carpeta `base_de_datos/`:
+   - Clic en **Nueva** en el panel izquierdo
+   - Escribir el nombre de la base de datos (`db_clientes`, `db_barberos`, etc.) y hacer clic en **Crear**
+   - Entrar a la base de datos recién creada → pestaña **Importar**
+   - Seleccionar el archivo `.sql` correspondiente → clic en **Importar**
+
+Repetir para las 5 bases de datos: `db_clientes`, `db_barberos`, `db_servicios`, `db_citas`, `db_pagos`.
+
+---
+
+## Paso 2 — Ejecutar los microservicios
+
+1. Abrir el proyecto en **VS Code**
+2. En el panel lateral izquierdo abrir la vista **Spring Boot Dashboard**
+3. Iniciar los servicios en el siguiente orden haciendo clic en el botón ▶ de cada uno:
+   - `service-clientes` (puerto 8081)
+   - `service-barberos` (puerto 8082)
+   - `service-servicios` (puerto 8083)
+   - `service-pagos` (puerto 8085)
+   - `service-citas` (puerto 8084)
+   - `gateway` (puerto 9090)
 
 Todos los endpoints se consumen a través del API Gateway: `http://localhost:9090`
 
