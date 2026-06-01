@@ -13,12 +13,17 @@ Sistema de agendamiento para una barbería desarrollado con arquitectura de micr
 
 | Microservicio       | Funcionalidad                                      | Puerto | Base de Datos   |
 |---------------------|----------------------------------------------------|--------|-----------------|
-| service-clientes    | Registro y gestión de clientes                     | 8081   | db_clientes     |
-| service-barberos    | Gestión de barberos, especialidades y horarios     | 8082   | db_barberos     |
-| service-servicios   | Catálogo de servicios y categorías                 | 8083   | db_servicios    |
-| service-citas       | Agendamiento de citas (consume clientes, barberos, servicios) | 8084 | db_citas |
-| service-pagos       | Registro de pagos asociados a citas                | 8085   | db_pagos        |
-| api-gateway         | Punto de entrada único para todos los servicios    | 9090   | —               |
+| service-clientes      | Registro y gestión de clientes                              | 8081   | db_clientes      |
+| service-barberos      | Gestión de barberos, especialidades y horarios              | 8082   | db_barberos      |
+| service-servicios     | Catálogo de servicios y categorías                          | 8083   | db_servicios     |
+| service-citas         | Agendamiento de citas (consume clientes, barberos, servicios) | 8084 | db_citas       |
+| service-pagos         | Registro de pagos asociados a citas                         | 8085   | db_pagos         |
+| service-recordatorios | Recordatorios de citas (consume citas y clientes)           | 8086   | db_recordatorios |
+| service-herramientas  | Gestión de herramientas del local                           | 8087   | db_herramientas  |
+| service-productos     | Gestión de productos de venta                               | 8088   | db_productos     |
+| service-resenas       | Reseñas de clientes (consume clientes, barberos y citas)    | 8089   | db_resenas       |
+| service-mobiliario    | Gestión del mobiliario del local                            | 8090   | db_mobiliario    |
+| api-gateway           | Punto de entrada único para todos los servicios             | 9090   | —                |
 
 ---
 
@@ -43,7 +48,7 @@ Las bases de datos con datos de prueba se encuentran en la carpeta `base_de_dato
    - Entrar a la base de datos recién creada → pestaña **Importar**
    - Seleccionar el archivo `.sql` correspondiente → clic en **Importar**
 
-Repetir para las 5 bases de datos: `db_clientes`, `db_barberos`, `db_servicios`, `db_citas`, `db_pagos`.
+Repetir para las 10 bases de datos: `db_clientes`, `db_barberos`, `db_servicios`, `db_citas`, `db_pagos`, `db_recordatorios`, `db_herramientas`, `db_productos`, `db_resenas`, `db_mobiliario`.
 
 ---
 
@@ -57,6 +62,11 @@ Repetir para las 5 bases de datos: `db_clientes`, `db_barberos`, `db_servicios`,
    - `service-servicios` (puerto 8083)
    - `service-pagos` (puerto 8085)
    - `service-citas` (puerto 8084)
+   - `service-recordatorios` (puerto 8086)
+   - `service-herramientas` (puerto 8087)
+   - `service-productos` (puerto 8088)
+   - `service-resenas` (puerto 8089)
+   - `service-mobiliario` (puerto 8090)
    - `gateway` (puerto 9090)
 
 Todos los endpoints se consumen a través del API Gateway: `http://localhost:9090`
@@ -248,5 +258,154 @@ Todos los endpoints se consumen a través del API Gateway: `http://localhost:909
   "observaciones": "Pago en efectivo",
   "metodoPago": { "id": 1 },
   "estadoPago": { "id": 1 }
+}
+```
+
+---
+
+### Recordatorios (`/recordatorios`)
+
+| Método | Ruta                                   | Descripción               |
+|--------|----------------------------------------|---------------------------|
+| GET    | /recordatorios                         | Listar todos              |
+| GET    | /recordatorios/{id}                    | Buscar por ID             |
+| GET    | /recordatorios/cita/{citaId}           | Por cita                  |
+| GET    | /recordatorios/cliente/{clienteId}     | Por cliente               |
+| GET    | /recordatorios/pendientes              | No enviados aún           |
+| POST   | /recordatorios                         | Crear                     |
+| PUT    | /recordatorios/{id}                    | Actualizar                |
+| PUT    | /recordatorios/{id}/marcar-enviado     | Marcar como enviado       |
+| DELETE | /recordatorios/{id}                    | Eliminar                  |
+| GET    | /recordatorios/tipos                   | Listar tipos              |
+| POST   | /recordatorios/tipos                   | Crear tipo                |
+
+**POST /recordatorios/tipos**
+```json
+{ "nombre": "Email" }
+```
+
+**POST /recordatorios**
+```json
+{
+  "citaId": 1,
+  "clienteId": 1,
+  "mensaje": "Recuerda tu cita mañana a las 10:00",
+  "fechaEnvio": "2026-05-19T09:00:00",
+  "tipoRecordatorio": { "id": 1 }
+}
+```
+
+---
+
+### Herramientas (`/herramientas`)
+
+| Método | Ruta                              | Descripción               |
+|--------|-----------------------------------|---------------------------|
+| GET    | /herramientas                     | Listar todas              |
+| GET    | /herramientas/activas             | Solo activas              |
+| GET    | /herramientas/{id}                | Buscar por ID             |
+| POST   | /herramientas                     | Crear                     |
+| PUT    | /herramientas/{id}                | Actualizar                |
+| DELETE | /herramientas/{id}                | Eliminar                  |
+| GET    | /herramientas/categorias          | Listar categorías         |
+| POST   | /herramientas/categorias          | Crear categoría           |
+| GET    | /herramientas/estados             | Listar estados            |
+| POST   | /herramientas/estados             | Crear estado              |
+
+**POST /herramientas**
+```json
+{
+  "nombre": "Máquina Inalámbrica Pro",
+  "descripcion": "Máquina de corte profesional inalámbrica",
+  "marca": "Wahl",
+  "modelo": "Senior Cordless",
+  "fechaAdquisicion": "2024-01-15",
+  "categoriaHerramienta": { "id": 1 },
+  "estadoHerramienta": { "id": 1 }
+}
+```
+
+---
+
+### Productos (`/productos`)
+
+| Método | Ruta                              | Descripción               |
+|--------|-----------------------------------|---------------------------|
+| GET    | /productos                        | Listar todos              |
+| GET    | /productos/activos                | Solo activos              |
+| GET    | /productos/{id}                   | Buscar por ID             |
+| POST   | /productos                        | Crear                     |
+| PUT    | /productos/{id}                   | Actualizar                |
+| DELETE | /productos/{id}                   | Eliminar                  |
+| GET    | /productos/categorias             | Listar categorías         |
+| POST   | /productos/categorias             | Crear categoría           |
+
+**POST /productos**
+```json
+{
+  "nombre": "Cera Mate Strong",
+  "descripcion": "Cera de fijación fuerte con acabado mate",
+  "precio": 5990.00,
+  "stock": 25,
+  "categoriaProducto": { "id": 1 }
+}
+```
+
+---
+
+### Reseñas (`/resenas`)
+
+| Método | Ruta                              | Descripción               |
+|--------|-----------------------------------|---------------------------|
+| GET    | /resenas                          | Listar todas              |
+| GET    | /resenas/{id}                     | Buscar por ID             |
+| GET    | /resenas/barbero/{barberoId}      | Por barbero               |
+| GET    | /resenas/cliente/{clienteId}      | Por cliente               |
+| GET    | /resenas/aprobadas                | Solo aprobadas            |
+| POST   | /resenas                          | Crear reseña              |
+| PUT    | /resenas/{id}                     | Actualizar                |
+| PUT    | /resenas/{id}/aprobar             | Aprobar reseña            |
+| PUT    | /resenas/{id}/rechazar            | Rechazar reseña           |
+| DELETE | /resenas/{id}                     | Eliminar                  |
+
+**POST /resenas**
+```json
+{
+  "clienteId": 1,
+  "barberoId": 1,
+  "citaId": 1,
+  "puntuacion": 5,
+  "comentario": "Excelente servicio, el corte quedó perfecto",
+  "fechaResena": "2026-05-20T11:00:00"
+}
+```
+
+---
+
+### Mobiliario (`/mobiliario`)
+
+| Método | Ruta                              | Descripción               |
+|--------|-----------------------------------|---------------------------|
+| GET    | /mobiliario                       | Listar todo               |
+| GET    | /mobiliario/activo                | Solo activos              |
+| GET    | /mobiliario/{id}                  | Buscar por ID             |
+| POST   | /mobiliario                       | Crear                     |
+| PUT    | /mobiliario/{id}                  | Actualizar                |
+| DELETE | /mobiliario/{id}                  | Eliminar                  |
+| GET    | /mobiliario/categorias            | Listar categorías         |
+| POST   | /mobiliario/categorias            | Crear categoría           |
+| GET    | /mobiliario/estados               | Listar estados            |
+| POST   | /mobiliario/estados               | Crear estado              |
+
+**POST /mobiliario**
+```json
+{
+  "nombre": "Silla Barbero Clásica 3",
+  "descripcion": "Silla hidráulica reclinable para barbero",
+  "marca": "Takara Belmont",
+  "modelo": "Empress",
+  "fechaAdquisicion": "2024-06-01",
+  "categoriaMobiliario": { "id": 1 },
+  "estadoMobiliario": { "id": 1 }
 }
 ```
