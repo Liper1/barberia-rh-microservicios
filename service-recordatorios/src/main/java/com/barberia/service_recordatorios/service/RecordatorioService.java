@@ -1,9 +1,11 @@
 package com.barberia.service_recordatorios.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import com.barberia.service_recordatorios.model.Recordatorio;
@@ -132,6 +134,27 @@ public class RecordatorioService
                     .block();
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    @Scheduled(fixedRate = 3600000)
+    @Transactional
+    public void procesarRecordatoriosPendientes()
+    {
+        List<Recordatorio> pendientes = recordatorioRepository
+                .findByEnviadoFalseAndFechaEnvioLessThanEqual(LocalDateTime.now());
+
+        for (Recordatorio r : pendientes) {
+            r.setEnviado(true);
+            recordatorioRepository.save(r);
+            System.out.println("[RECORDATORIO] Enviado ID=" + r.getId()
+                    + " | Tipo=" + (r.getTipoRecordatorio() != null ? r.getTipoRecordatorio().getNombre() : "N/A")
+                    + " | ClienteId=" + r.getClienteId()
+                    + " | Mensaje=" + r.getMensaje());
+        }
+
+        if (!pendientes.isEmpty()) {
+            System.out.println("[RECORDATORIO] " + pendientes.size() + " recordatorio(s) procesado(s).");
         }
     }
 

@@ -196,7 +196,7 @@ Todos los endpoints se consumen a través del API Gateway: `http://localhost:909
 | GET    | /citas/cliente/{clienteId}    | Citas de un cliente       |
 | GET    | /citas/barbero/{barberoId}    | Citas de un barbero       |
 | GET    | /citas/estado/{estadoId}      | Citas por estado          |
-| POST   | /citas                        | Crear cita                |
+| POST   | /citas                        | Crear cita (genera recordatorio automático 24h antes) |
 | PUT    | /citas/{id}                   | Actualizar cita           |
 | PUT    | /citas/{id}/estado/{estadoId} | Cambiar estado de cita    |
 | DELETE | /citas/{id}                   | Eliminar cita             |
@@ -264,6 +264,8 @@ Todos los endpoints se consumen a través del API Gateway: `http://localhost:909
 ---
 
 ### Recordatorios (`/recordatorios`)
+
+> Los recordatorios se crean **automáticamente** al crear una cita con `fechaEnvio = fechaHora - 24 horas`. El servicio los procesa cada 1 hora y marca como enviados los que ya vencieron.
 
 | Método | Ruta                                   | Descripción               |
 |--------|----------------------------------------|---------------------------|

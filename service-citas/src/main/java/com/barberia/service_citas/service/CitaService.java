@@ -33,6 +33,9 @@ public class CitaService
     @Value("${servicios.service.url}")
     private String serviciosServiceUrl;
 
+    @Value("${recordatorios.service.url}")
+    private String recordatoriosServiceUrl;
+
     public List<Cita> listarTodas()
     {
         List<Cita> citas = citaRepository.findAll();
@@ -90,6 +93,7 @@ public class CitaService
         guardada.setDatosCliente(cliente);
         guardada.setDatosBarbero(barbero);
         guardada.setDatosServicio(servicio);
+        crearRecordatorio(guardada);
         return guardada;
     }
 
@@ -173,6 +177,32 @@ public class CitaService
                     .block();
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private void crearRecordatorio(Cita cita)
+    {
+        if (cita.getFechaHora() == null || cita.getClienteId() == null) return;
+
+        try {
+            java.util.Map<String, Object> recordatorio = new java.util.HashMap<>();
+            recordatorio.put("citaId", cita.getId());
+            recordatorio.put("clienteId", cita.getClienteId());
+            recordatorio.put("mensaje", "Recuerda tu cita programada para " + cita.getFechaHora());
+            recordatorio.put("fechaEnvio", cita.getFechaHora().minusHours(24).toString());
+            recordatorio.put("enviado", false);
+            recordatorio.put("tipoRecordatorio", java.util.Map.of("id", 1));
+
+            webClientBuilder.build()
+                    .post()
+                    .uri(recordatoriosServiceUrl + "/recordatorios")
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .bodyValue(recordatorio)
+                    .retrieve()
+                    .bodyToMono(Object.class)
+                    .block();
+        } catch (Exception e) {
+            System.out.println("[CITAS] No se pudo crear recordatorio para cita ID=" + cita.getId() + ": " + e.getMessage());
         }
     }
 }
