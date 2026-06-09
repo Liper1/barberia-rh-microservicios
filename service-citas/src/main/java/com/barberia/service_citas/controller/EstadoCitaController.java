@@ -1,6 +1,9 @@
 package com.barberia.service_citas.controller;
 
 import java.util.List;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -9,27 +12,27 @@ import com.barberia.service_citas.service.CitaService;
 
 @RestController
 @RequestMapping("/citas/estados")
+@Tag(name = "Estados de Cita", description = "Gestión de estados de citas")
 public class EstadoCitaController
 {
     @Autowired
     private CitaService citaService;
 
     @GetMapping
-    public List<EstadoCita> listar()
-    {
-        return citaService.listarEstados();
-    }
+    @Operation(summary = "Listar estados de cita")
+    public List<EstadoCita> listar() { return citaService.listarEstados(); }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Buscar estado por ID")
     public ResponseEntity<EstadoCita> buscarPorId(@PathVariable Long id)
     {
         return citaService.buscarEstadoPorId(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping
-    public EstadoCita crear(@RequestBody EstadoCita estado)
+    @Operation(summary = "Crear estado de cita")
+    public EstadoCita crear(@Valid @RequestBody EstadoCita estado)
     {
         return citaService.guardarEstado(estado);
     }

@@ -7,6 +7,20 @@
 
 Sistema de agendamiento para una barbería desarrollado con arquitectura de microservicios usando Spring Boot. Permite gestionar clientes, barberos, servicios, citas y pagos de forma independiente, con comunicación entre servicios mediante WebClient y un API Gateway centralizado.
 
+## Tecnologías implementadas
+
+- **Spring Boot 3.5.13** + **Java 21**
+- **Spring Data JPA** + **MySQL** — persistencia por microservicio
+- **Spring HATEOAS** — respuestas con links de navegación (`self`, `eliminar`, `todos`)
+- **SpringDoc OpenAPI 2.8.0 (Swagger)** — documentación automática en `/swagger-ui.html` de cada servicio
+- **Spring Validation** — validaciones en modelos (`@NotBlank`, `@NotNull`, `@Email`, `@Min`, `@Max`)
+- **WebClient** — comunicación entre microservicios (citas, pagos, recordatorios, reseñas)
+- **@Scheduled** — procesamiento automático de recordatorios cada hora
+- **Spring Cloud Gateway** — punto de entrada único en puerto 9090
+- **Spring Security + JWT** — autenticación en service-auth (puerto 8091)
+- **CORS global** — configurado en todos los servicios vía `WebConfig`
+- **GlobalExceptionHandler** — manejo centralizado de errores (404, 400)
+
 ---
 
 ## Microservicios
