@@ -23,6 +23,7 @@ Sistema de agendamiento para una barbería desarrollado con arquitectura de micr
 | service-productos     | Gestión de productos de venta                               | 8088   | db_productos     |
 | service-resenas       | Reseñas de clientes (consume clientes, barberos y citas)    | 8089   | db_resenas       |
 | service-mobiliario    | Gestión del mobiliario del local                            | 8090   | db_mobiliario    |
+| service-auth          | Autenticación y gestión de usuarios                  | 8091   | db_auth          |
 | api-gateway           | Punto de entrada único para todos los servicios             | 9090   | —                |
 
 ---
@@ -48,7 +49,7 @@ Las bases de datos con datos de prueba se encuentran en la carpeta `base_de_dato
    - Entrar a la base de datos recién creada → pestaña **Importar**
    - Seleccionar el archivo `.sql` correspondiente → clic en **Importar**
 
-Repetir para las 10 bases de datos: `db_clientes`, `db_barberos`, `db_servicios`, `db_citas`, `db_pagos`, `db_recordatorios`, `db_herramientas`, `db_productos`, `db_resenas`, `db_mobiliario`.
+Repetir para las **11 bases de datos**: `db_clientes`, `db_barberos`, `db_servicios`, `db_citas`, `db_pagos`, `db_recordatorios`, `db_herramientas`, `db_productos`, `db_resenas`, `db_mobiliario`, `db_auth`.
 
 ---
 
@@ -67,6 +68,7 @@ Repetir para las 10 bases de datos: `db_clientes`, `db_barberos`, `db_servicios`
    - `service-productos` (puerto 8088)
    - `service-resenas` (puerto 8089)
    - `service-mobiliario` (puerto 8090)
+   - `service-auth` (puerto 8091)
    - `gateway` (puerto 9090)
 
 Todos los endpoints se consumen a través del API Gateway: `http://localhost:9090`
@@ -191,7 +193,7 @@ Todos los endpoints se consumen a través del API Gateway: `http://localhost:909
 
 | Método | Ruta                          | Descripción               |
 |--------|-------------------------------|---------------------------|
-| GET    | /citas                        | Listar todas              |
+| GET    | /citas                        | Listar todos              |
 | GET    | /citas/{id}                   | Buscar por ID             |
 | GET    | /citas/cliente/{clienteId}    | Citas de un cliente       |
 | GET    | /citas/barbero/{barberoId}    | Citas de un barbero       |
@@ -411,3 +413,45 @@ Todos los endpoints se consumen a través del API Gateway: `http://localhost:909
   "estadoMobiliario": { "id": 1 }
 }
 ```
+
+---
+
+### Autenticación (`/aut`)
+
+> Servicio de autenticación independiente que gestiona usuarios y roles. Proporciona endpoints públicos para registro y login, generando tokens JWT válidos por 2 horas. Los otros servicios consumen estos endpoints a través del API Gateway para autenticar usuarios.
+
+| Método | Ruta                 | Descripción               |
+|--------|----------------------|---------------------------|
+| POST   | /aut/registrar       | Registrar nuevo usuario   |
+| POST   | /aut/login           | Autenticar usuario y obtener token JWT |
+
+**POST /aut/registrar**
+```json
+{
+  "nombreUsuario": "nuevo_usuario",
+  "contrasena": "password123",
+  "correo": "usuario@email.com",
+  "roles": [
+    { "id": 2, "nombreRol": "CLIENTE" }
+  ]
+}
+```
+
+**POST /aut/login**
+```json
+{
+  "nombreUsuario": "admin",
+  "contrasena": "admin123"
+}
+```
+
+> **Respuesta esperada (ejemplo):**
+> ```
+> eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsInJvbGVzIjpbIkFETUlOIl0sImlhdCI6MTczMTA5MjAwMCwiZXhwIjoxNzMxMDk5MjAwfQ.abcdefghijklmnopqrstuvwxyz
+> ```
+
+> **Usuarios predefinidos (creados automáticamente al iniciar):**
+> - **Admin**: `admin` / `admin123` (rol: ADMIN)
+> - **Cliente**: `cliente` / `cliente123` (rol: CLIENTE)
+
+---
