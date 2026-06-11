@@ -21,7 +21,7 @@ public class DataInitializer {
     private PasswordEncoder passwordEncoder;
 
     @Bean
-    CommandLineInitializer init(RolRepository rolRepository, UsuarioRepository usuarioRepository, AuthService authService) {
+    CommandLineRunner init(RolRepository rolRepository, UsuarioRepository usuarioRepository, AuthService authService) {
         return args -> {
             Rol adminRole = rolRepository.findByNombreRol("ADMIN")
                     .orElseGet(() -> {
