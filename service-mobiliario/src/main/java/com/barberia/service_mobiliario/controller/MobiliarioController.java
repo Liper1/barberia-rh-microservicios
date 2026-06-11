@@ -20,6 +20,7 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.*;
 @RestController
 @RequestMapping("/mobiliario")
 @Tag(name = "Mobiliario", description = "Gestión del mobiliario del local")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class MobiliarioController
 {
     @Autowired

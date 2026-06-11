@@ -13,6 +13,7 @@ import com.barberia.service_clientes.service.ClienteService;
 @RestController
 @RequestMapping("/clientes/tipos")
 @Tag(name = "Tipos de Cliente", description = "Gestión de tipos de cliente")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class TipoClienteController
 {
     @Autowired

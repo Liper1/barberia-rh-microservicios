@@ -13,6 +13,7 @@ import com.barberia.service_citas.service.CitaService;
 @RestController
 @RequestMapping("/citas/estados")
 @Tag(name = "Estados de Cita", description = "Gestión de estados de citas")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class EstadoCitaController
 {
     @Autowired

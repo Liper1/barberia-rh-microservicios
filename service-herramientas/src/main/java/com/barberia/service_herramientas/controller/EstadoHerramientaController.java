@@ -13,6 +13,7 @@ import com.barberia.service_herramientas.service.HerramientaService;
 @RestController
 @RequestMapping("/herramientas/estados")
 @Tag(name = "Estados de Herramienta", description = "Gestión de estados de herramientas")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class EstadoHerramientaController
 {
     @Autowired

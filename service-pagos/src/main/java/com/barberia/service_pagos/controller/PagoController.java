@@ -20,6 +20,7 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.*;
 @RestController
 @RequestMapping("/pagos")
 @Tag(name = "Pagos", description = "Gestión de pagos asociados a citas")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class PagoController
 {
     @Autowired

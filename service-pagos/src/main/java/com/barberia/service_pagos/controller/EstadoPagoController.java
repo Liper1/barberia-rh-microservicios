@@ -13,6 +13,7 @@ import com.barberia.service_pagos.service.PagoService;
 @RestController
 @RequestMapping("/pagos/estados")
 @Tag(name = "Estados de Pago", description = "Gestión de estados de pago")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class EstadoPagoController
 {
     @Autowired

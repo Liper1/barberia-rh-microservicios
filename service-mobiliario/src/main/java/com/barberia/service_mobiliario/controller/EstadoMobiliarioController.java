@@ -13,6 +13,7 @@ import com.barberia.service_mobiliario.service.MobiliarioService;
 @RestController
 @RequestMapping("/mobiliario/estados")
 @Tag(name = "Estados de Mobiliario", description = "Gestión de estados de mobiliario")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class EstadoMobiliarioController
 {
     @Autowired

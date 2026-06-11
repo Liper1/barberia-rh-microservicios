@@ -13,6 +13,7 @@ import com.barberia.service_herramientas.service.HerramientaService;
 @RestController
 @RequestMapping("/herramientas/categorias")
 @Tag(name = "Categorías de Herramienta", description = "Gestión de categorías de herramientas")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class CategoriaHerramientaController
 {
     @Autowired

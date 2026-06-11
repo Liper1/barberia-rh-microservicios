@@ -16,6 +16,8 @@ public class SecurityConfig
         return http.csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/aut/**").permitAll()
+                // Rutas de Swagger / OpenAPI deben ser públicas para que el Gateway las agrupe
+                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .anyRequest().authenticated()
                 ).build();
     }

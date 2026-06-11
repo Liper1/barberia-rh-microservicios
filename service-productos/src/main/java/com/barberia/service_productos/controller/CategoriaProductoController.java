@@ -13,6 +13,7 @@ import com.barberia.service_productos.service.ProductoService;
 @RestController
 @RequestMapping("/productos/categorias")
 @Tag(name = "Categorías de Producto", description = "Gestión de categorías de productos")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class CategoriaProductoController
 {
     @Autowired

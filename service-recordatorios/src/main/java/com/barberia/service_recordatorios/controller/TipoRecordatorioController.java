@@ -13,6 +13,7 @@ import com.barberia.service_recordatorios.service.RecordatorioService;
 @RestController
 @RequestMapping("/recordatorios/tipos")
 @Tag(name = "Tipos de Recordatorio", description = "Gestión de tipos de recordatorio")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class TipoRecordatorioController
 {
     @Autowired

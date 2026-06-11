@@ -6,53 +6,168 @@ spring:
     name: api-gateway
   cloud:
     gateway:
+      # --- CONFIGURACIÓN DE CORS GLOBAL ---
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "http://localhost:9090" # Permite al propio Swagger del gateway
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+
       routes:
+        # Ruta para los datos del servicio Clientes
         - id: clientes-service
           uri: http://localhost:8081
           predicates:
             - Path=/clientes/**
+        # Ruta para la documentación de Clientes
+        - id: clientes-docs
+          uri: http://localhost:8081
+          predicates:
+            - Path=/clientes/v3/api-docs
 
+        # Ruta para los datos del servicio Barberos
         - id: barberos-service
           uri: http://localhost:8082
           predicates:
             - Path=/barberos/**
+        # Ruta para la documentación de Barberos
+        - id: barberos-docs
+          uri: http://localhost:8082
+          predicates:
+            - Path=/barberos/v3/api-docs
 
+        # Ruta para los datos del servicio Servicios
         - id: servicios-service
           uri: http://localhost:8083
           predicates:
             - Path=/servicios/**
+        # Ruta para la documentación de Servicios
+        - id: servicios-docs
+          uri: http://localhost:8083
+          predicates:
+            - Path=/servicios/v3/api-docs
 
+        # Ruta para los datos del servicio Citas
         - id: citas-service
           uri: http://localhost:8084
           predicates:
             - Path=/citas/**
+        # Ruta para la documentación de Citas
+        - id: citas-docs
+          uri: http://localhost:8084
+          predicates:
+            - Path=/citas/v3/api-docs
 
+        # Ruta para los datos del servicio Pagos
         - id: pagos-service
           uri: http://localhost:8085
           predicates:
             - Path=/pagos/**
+        # Ruta para la documentación de Pagos
+        - id: pagos-docs
+          uri: http://localhost:8085
+          predicates:
+            - Path=/pagos/v3/api-docs
 
+        # Ruta para los datos del servicio Recordatorios
         - id: recordatorios-service
           uri: http://localhost:8086
           predicates:
             - Path=/recordatorios/**
+        # Ruta para la documentación de Recordatorios
+        - id: recordatorios-docs
+          uri: http://localhost:8086
+          predicates:
+            - Path=/recordatorios/v3/api-docs
 
+        # Ruta para los datos del servicio Herramientas
         - id: herramientas-service
           uri: http://localhost:8087
           predicates:
             - Path=/herramientas/**
+        # Ruta para la documentación de Herramientas
+        - id: herramientas-docs
+          uri: http://localhost:8087
+          predicates:
+            - Path=/herramientas/v3/api-docs
 
+        # Ruta para los datos del servicio Productos
         - id: productos-service
           uri: http://localhost:8088
           predicates:
             - Path=/productos/**
+        # Ruta para la documentación de Productos
+        - id: productos-docs
+          uri: http://localhost:8088
+          predicates:
+            - Path=/productos/v3/api-docs
 
+        # Ruta para los datos del servicio Reseñas
         - id: resenas-service
           uri: http://localhost:8089
           predicates:
             - Path=/resenas/**
+        # Ruta para la documentación de Reseñas
+        - id: resenas-docs
+          uri: http://localhost:8089
+          predicates:
+            - Path=/resenas/v3/api-docs
 
+        # Ruta para los datos del servicio Mobiliario
         - id: mobiliario-service
           uri: http://localhost:8090
           predicates:
             - Path=/mobiliario/**
+        # Ruta para la documentación de Mobiliario
+        - id: mobiliario-docs
+          uri: http://localhost:8090
+          predicates:
+            - Path=/mobiliario/v3/api-docs
+
+        # Ruta para los datos del servicio de Autenticación
+        - id: auth-service
+          uri: http://localhost:8091
+          predicates:
+            - Path=/aut/**
+        # Ruta para la documentación de Autenticación
+        - id: auth-docs
+          uri: http://localhost:8091
+          predicates:
+            - Path=/aut/v3/api-docs
+
+eureka:
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Servicio Clientes
+        url: /clientes/v3/api-docs
+      - name: Servicio Barberos
+        url: /barberos/v3/api-docs
+      - name: Servicio Servicios
+        url: /servicios/v3/api-docs
+      - name: Servicio Citas
+        url: /citas/v3/api-docs
+      - name: Servicio Pagos
+        url: /pagos/v3/api-docs
+      - name: Servicio Recordatorios
+        url: /recordatorios/v3/api-docs
+      - name: Servicio Herramientas
+        url: /herramientas/v3/api-docs
+      - name: Servicio Productos
+        url: /productos/v3/api-docs
+      - name: Servicio Reseñas
+        url: /resenas/v3/api-docs
+      - name: Servicio Mobiliario
+        url: /mobiliario/v3/api-docs
+      - name: Servicio Autenticación
+        url: /aut/v3/api-docs

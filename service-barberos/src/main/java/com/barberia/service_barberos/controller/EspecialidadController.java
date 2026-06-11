@@ -13,6 +13,7 @@ import com.barberia.service_barberos.service.BarberoService;
 @RestController
 @RequestMapping("/barberos/especialidades")
 @Tag(name = "Especialidades", description = "Gestión de especialidades de barberos")
+@CrossOrigin(origins = "*", allowedHeaders = "*") // Permite que Swagger lo llame desde cualquier puerto y desde cualquier computador
 public class EspecialidadController
 {
     @Autowired
