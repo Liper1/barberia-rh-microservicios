@@ -12,7 +12,7 @@ Sistema de agendamiento para una barbería desarrollado con arquitectura de micr
 - **Spring Boot 3.5.13** + **Java 21**
 - **Spring Data JPA** + **MySQL** — persistencia por microservicio
 - **Spring HATEOAS** — respuestas con links de navegación (`self`, `eliminar`, `todos`)
-- **SpringDoc OpenAPI 2.8.0 (Swagger)** — documentación automática en `/swagger-ui.html` de cada servicio
+- **SpringDoc OpenAPI 2.8.0 (Swagger)** — documentación automática por servicio y **centralizada en el Gateway** (`http://localhost:9090/swagger-ui.html`)
 - **Spring Validation** — validaciones en modelos (`@NotBlank`, `@NotNull`, `@Email`, `@Min`, `@Max`)
 - **WebClient** — comunicación entre microservicios (citas, pagos, recordatorios, reseñas)
 - **@Scheduled** — procesamiento automático de recordatorios cada hora
@@ -86,6 +86,47 @@ Repetir para las **11 bases de datos**: `db_clientes`, `db_barberos`, `db_servic
    - `gateway` (puerto 9090)
 
 Todos los endpoints se consumen a través del API Gateway: `http://localhost:9090`
+
+---
+
+## Documentación Swagger
+
+### Swagger centralizado (recomendado)
+
+Con el gateway corriendo, toda la documentación se consulta desde un solo lugar:
+
+```
+http://localhost:9090/swagger-ui.html
+```
+
+En la esquina superior derecha aparece el menú **"Select a definition"**, que permite cambiar entre los 11 microservicios y probar sus endpoints con **Try it out** sin salir de la página.
+
+> Si un microservicio no está levantado, su definición mostrará error al seleccionarla — basta con iniciar ese servicio.
+
+### Swagger individual por microservicio
+
+Cada servicio también expone su propia interfaz Swagger y su especificación OpenAPI (JSON):
+
+| Microservicio       | Swagger UI                              | Especificación OpenAPI (JSON)                  |
+|---------------------|------------------------------------------|------------------------------------------------|
+| service-clientes      | http://localhost:8081/swagger-ui.html  | http://localhost:9090/clientes/v3/api-docs      |
+| service-barberos      | http://localhost:8082/swagger-ui.html  | http://localhost:9090/barberos/v3/api-docs      |
+| service-servicios     | http://localhost:8083/swagger-ui.html  | http://localhost:9090/servicios/v3/api-docs     |
+| service-citas         | http://localhost:8084/swagger-ui.html  | http://localhost:9090/citas/v3/api-docs         |
+| service-pagos         | http://localhost:8085/swagger-ui.html  | http://localhost:9090/pagos/v3/api-docs         |
+| service-recordatorios | http://localhost:8086/swagger-ui.html  | http://localhost:9090/recordatorios/v3/api-docs |
+| service-herramientas  | http://localhost:8087/swagger-ui.html  | http://localhost:9090/herramientas/v3/api-docs  |
+| service-productos     | http://localhost:8088/swagger-ui.html  | http://localhost:9090/productos/v3/api-docs     |
+| service-resenas       | http://localhost:8089/swagger-ui.html  | http://localhost:9090/resenas/v3/api-docs       |
+| service-mobiliario    | http://localhost:8090/swagger-ui.html  | http://localhost:9090/mobiliario/v3/api-docs    |
+| service-auth          | http://localhost:8091/swagger-ui.html  | http://localhost:9090/aut/v3/api-docs           |
+
+### Qué se puede probar desde Swagger
+
+- **CRUD completo** de cada recurso con los JSON de ejemplo precargados (`@Schema`)
+- **Validaciones**: enviar un JSON vacío en un POST devuelve `400 Bad Request` con el detalle de cada campo obligatorio
+- **Errores**: buscar un ID inexistente devuelve `404` con el formato de `ErrorResponse`
+- **Login JWT**: en "Servicio Autenticación" → `POST /aut/login` con `admin` / `admin123` retorna el token
 
 ---
 
