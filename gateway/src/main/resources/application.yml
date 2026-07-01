@@ -1,6 +1,10 @@
 server:
   port: 9090
 
+# Mismo secreto que service-auth para poder validar la firma del token
+jwt:
+  secret: 493358340235739058340598340598340598340598340598
+
 spring:
   application:
     name: api-gateway

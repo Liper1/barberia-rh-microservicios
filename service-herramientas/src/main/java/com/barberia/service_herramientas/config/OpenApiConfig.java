@@ -6,6 +6,9 @@ import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import java.util.List;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 
 @Configuration
 public class OpenApiConfig
@@ -18,6 +21,12 @@ public class OpenApiConfig
                         .title("API Barbería - Servicio de Herramientas")
                         .version("1.0")
                         .description("Documentación del Sistema de Agenda Barbería - Herramientas"))
+                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
+                .components(new Components()
+                        .addSecuritySchemes("bearerAuth", new SecurityScheme()
+                                .type(SecurityScheme.Type.HTTP)
+                                .scheme("bearer")
+                                .bearerFormat("JWT")))
                 .servers(List.of(
                         new Server().url("http://localhost:9090").description("API Gateway"),
                         new Server().url("http://localhost:8087").description("Directo")

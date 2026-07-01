@@ -16,8 +16,8 @@ Sistema de agendamiento para una barbería desarrollado con arquitectura de micr
 - **Spring Validation** — validaciones en modelos (`@NotBlank`, `@NotNull`, `@Email`, `@Min`, `@Max`)
 - **WebClient** — comunicación entre microservicios (citas, pagos, recordatorios, reseñas)
 - **@Scheduled** — procesamiento automático de recordatorios cada hora
-- **Spring Cloud Gateway** — punto de entrada único en puerto 9090
-- **Spring Security + JWT** — autenticación en service-auth (puerto 8091)
+- **Spring Cloud Gateway** — punto de entrada único en puerto 9090, **valida el token JWT** y aplica los permisos por rol antes de enrutar
+- **Spring Security + JWT** — autenticación en service-auth (puerto 8091), token verificado en el gateway
 - **CORS global** — configurado en todos los servicios vía `WebConfig`
 - **GlobalExceptionHandler** — manejo centralizado de errores (404, 400)
 
@@ -127,6 +127,32 @@ Cada servicio también expone su propia interfaz Swagger y su especificación Op
 - **Validaciones**: enviar un JSON vacío en un POST devuelve `400 Bad Request` con el detalle de cada campo obligatorio
 - **Errores**: buscar un ID inexistente devuelve `404` con el formato de `ErrorResponse`
 - **Login JWT**: en "Servicio Autenticación" → `POST /aut/login` con `admin` / `admin123` retorna el token
+
+---
+
+## Autenticación y permisos (JWT en el Gateway)
+
+El gateway valida el token en **toda** petición antes de reenviarla al microservicio. El token se genera en el login y se firma con un secreto compartido entre `service-auth` y el gateway.
+
+**Reglas de acceso:**
+
+| Petición                                   | Resultado            |
+|--------------------------------------------|----------------------|
+| `/aut/**` y Swagger                        | Público (sin token)  |
+| Cualquier ruta sin token o token inválido  | `401 Unauthorized`   |
+| `GET` (lectura) con token válido           | Permitido a cualquier usuario autenticado |
+| `POST` / `PUT` / `DELETE` con rol `CLIENTE`| `403 Forbidden`      |
+| `POST` / `PUT` / `DELETE` con rol `ADMIN`  | Permitido            |
+
+**Cómo enviar el token desde Swagger:**
+
+1. Abrir `http://localhost:9090/swagger-ui.html`
+2. En "Servicio Autenticación" ejecutar `POST /aut/login` (`admin` / `admin123`) y copiar el token
+3. Seleccionar el servicio a probar (ej: Clientes) y hacer clic en el botón **Authorize** 🔓 (arriba a la derecha)
+4. Pegar el token (sin escribir `Bearer`, se agrega solo) → **Authorize** → **Close**
+5. Ejecutar los endpoints; Swagger enviará `Authorization: Bearer <token>` automáticamente
+
+**Cómo enviar el token desde Postman:** agregar el header `Authorization: Bearer <token>` en cada petición protegida.
 
 ---
 
