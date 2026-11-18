@@ -54,6 +54,14 @@ public class ClienteController
                 linkTo(methodOn(ClienteController.class).eliminar(id)).withRel("eliminar"));
     }
 
+    @GetMapping("/buscar")
+    public ResponseEntity<Cliente> buscarPorEmail(@RequestParam String email)
+    {
+        return clienteService.buscarPorEmail(email)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     @GetMapping("/rut/{rut}")
     @Operation(summary = "Buscar cliente por RUT")
     public ResponseEntity<Cliente> buscarPorRut(@PathVariable String rut)

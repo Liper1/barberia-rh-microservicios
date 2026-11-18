@@ -138,21 +138,46 @@ El gateway valida el token en **toda** petición antes de reenviarla al microser
 
 | Petición                                   | Resultado            |
 |--------------------------------------------|----------------------|
-| `/aut/**` y Swagger                        | Público (sin token)  |
-| Cualquier ruta sin token o token inválido  | `401 Unauthorized`   |
-| `GET` (lectura) con token válido           | Permitido a cualquier usuario autenticado |
-| `POST` / `PUT` / `DELETE` con rol `CLIENTE`| `403 Forbidden`      |
-| `POST` / `PUT` / `DELETE` con rol `ADMIN`  | Permitido            |
+| `/aut/login`, `/aut/registrar`, `/aut/refresh` y Swagger | Público (sin token) |
+| `GET` de servicios, barberos, `citas/ocupadas`, `citas/estados`, `pagos/metodos` | Público |
+| Cualquier otra ruta sin token o token inválido | `401` `{"mensaje": ...}` |
+| Rol `ADMIN`                                | Todo permitido       |
+| Rol `BARBERO`                              | Solo `GET` de servicios, barberos, citas y pagos |
+| Rol `CLIENTE`                              | `POST citas`, `POST pagos`, `GET` de sus citas, pagos y ficha |
+| Cualquier otro caso                        | `403` `{"mensaje": ...}` |
+
+El detalle completo está en `CONTRATO-FRONT.md`.
 
 **Cómo enviar el token desde Swagger:**
 
 1. Abrir `http://localhost:9090/swagger-ui.html`
-2. En "Servicio Autenticación" ejecutar `POST /aut/login` (`admin` / `admin123`) y copiar el token
+2. En "Servicio Autenticación" ejecutar `POST /aut/login` con `{"correo": "admin@duoc.cl", "clave": "admin123"}` y copiar el `accessToken`
 3. Seleccionar el servicio a probar (ej: Clientes) y hacer clic en el botón **Authorize** 🔓 (arriba a la derecha)
 4. Pegar el token (sin escribir `Bearer`, se agrega solo) → **Authorize** → **Close**
 5. Ejecutar los endpoints; Swagger enviará `Authorization: Bearer <token>` automáticamente
 
 **Cómo enviar el token desde Postman:** agregar el header `Authorization: Bearer <token>` en cada petición protegida.
+
+---
+
+## Cómo levantar para la web (EP3)
+
+La web Next.js (`http://localhost:3000`) usa solo 7 procesos; el resto no hace falta.
+
+1. MySQL de XAMPP encendido (root sin clave). Las bases se crean solas y se llenan con datos mínimos si están vacías.
+2. Compilar cada uno: `./mvnw -DskipTests package` dentro de su carpeta.
+3. Levantar en este orden: `service-clientes` (8081), `service-barberos` (8082), `service-servicios` (8083), `service-citas` (8084), `service-pagos` (8085), `service-auth` (8091) y `gateway` (9090). Ejemplo: `java -Xmx256m -jar target/service-clientes-0.0.1-SNAPSHOT.jar`.
+4. La web llama a `http://localhost:9090/api/v1/...` (contrato en `CONTRATO-FRONT.md`).
+
+Cuentas:
+
+| Correo | Clave | Rol |
+|---|---|---|
+| admin@duoc.cl | admin123 | ADMIN |
+| barbero@duoc.cl | barbero1 | BARBERO (vinculado al barbero con ese email) |
+| cliente@gmail.com | cliente1 | CLIENTE (su ficha en clientes se crea en el primer login) |
+
+Tarjeta de prueba rechazada: `4000000000000002`; cualquier otra de 16 dígitos se aprueba.
 
 ---
 

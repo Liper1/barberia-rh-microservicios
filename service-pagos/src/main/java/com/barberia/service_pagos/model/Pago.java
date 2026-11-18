@@ -43,4 +43,12 @@ public class Pago {
     @Transient
     @Schema(description = "Datos de la cita (cargados vía WebClient)", accessMode = Schema.AccessMode.READ_ONLY)
     private Object datosCita;
+
+    @Transient
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    private String tarjeta;
+
+    @Transient
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    private Long metodoPagoId;
 }

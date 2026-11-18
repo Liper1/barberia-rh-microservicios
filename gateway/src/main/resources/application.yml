@@ -14,7 +14,9 @@ spring:
       globalcors:
         cors-configurations:
           '[/**]':
-            allowedOrigins: "http://localhost:9090" # Permite al propio Swagger del gateway
+            allowedOrigins:
+              - "http://localhost:9090" # Permite al propio Swagger del gateway
+              - "http://localhost:3000"
             allowedMethods:
               - GET
               - POST
@@ -22,8 +24,48 @@ spring:
               - DELETE
               - OPTIONS
             allowedHeaders: "*"
+            maxAge: 3600
+        add-to-simple-url-handler-mapping: true
+      default-filters:
+        - RemoveRequestHeader=Origin
 
       routes:
+        - id: v1-clientes
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/v1/clientes/**
+          filters:
+            - StripPrefix=2
+        - id: v1-barberos
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/v1/barberos/**
+          filters:
+            - StripPrefix=2
+        - id: v1-servicios
+          uri: http://localhost:8083
+          predicates:
+            - Path=/api/v1/servicios/**
+          filters:
+            - StripPrefix=2
+        - id: v1-citas
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/v1/citas/**
+          filters:
+            - StripPrefix=2
+        - id: v1-pagos
+          uri: http://localhost:8085
+          predicates:
+            - Path=/api/v1/pagos/**
+          filters:
+            - StripPrefix=2
+        - id: v1-auth
+          uri: http://localhost:8091
+          predicates:
+            - Path=/api/v1/aut/**
+          filters:
+            - StripPrefix=2
         # Ruta para los datos del servicio Clientes
         - id: clientes-service
           uri: http://localhost:8081

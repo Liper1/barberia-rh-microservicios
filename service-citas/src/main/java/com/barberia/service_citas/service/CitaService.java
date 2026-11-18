@@ -1,7 +1,16 @@
 package com.barberia.service_citas.service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -129,6 +138,114 @@ public class CitaService
     public EstadoCita guardarEstado(EstadoCita estado)
     {
         return estadoCitaRepository.save(estado);
+    }
+
+    @Transactional
+    public synchronized Cita crear(Cita cita)
+    {
+        if (cita.getFechaHora() == null || !cita.getFechaHora().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha y hora deben ser futuras");
+        }
+        Map<?, ?> cliente = comoMapa(obtenerDatosCliente(cita.getClienteId()));
+        Map<?, ?> barbero = comoMapa(obtenerDatosBarbero(cita.getBarberoId()));
+        Map<?, ?> servicio = comoMapa(obtenerDatosServicio(cita.getServicioId()));
+        if (cliente == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El cliente no existe");
+        if (barbero == null || Boolean.FALSE.equals(barbero.get("activo"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El barbero no existe o no está activo");
+        }
+        if (servicio == null || Boolean.FALSE.equals(servicio.get("activo"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El servicio no existe o no está activo");
+        }
+        int duracion = duracionDe(servicio);
+        LocalDateTime inicio = cita.getFechaHora();
+        LocalDateTime fin = inicio.plusMinutes(duracion);
+        validarHorario(cita.getBarberoId(), inicio, fin);
+        Map<Long, Integer> duraciones = new HashMap<>();
+        duraciones.put(cita.getServicioId(), duracion);
+        for (Cita otra : citaRepository.findByBarberoId(cita.getBarberoId())) {
+            if (esCancelada(otra) || otra.getFechaHora() == null) continue;
+            LocalDateTime otraFin = otra.getFechaHora().plusMinutes(duracionServicio(otra.getServicioId(), duraciones));
+            if (inicio.isBefore(otraFin) && otra.getFechaHora().isBefore(fin)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El barbero ya tiene una cita en ese horario");
+            }
+        }
+        cita.setId(null);
+        cita.setEstadoCita(estadoPorNombre("Pendiente"));
+        Cita guardada = citaRepository.save(cita);
+        guardada.setDatosCliente(cliente);
+        guardada.setDatosBarbero(barbero);
+        guardada.setDatosServicio(servicio);
+        crearRecordatorio(guardada);
+        return guardada;
+    }
+
+    public List<Map<String, String>> ocupadas(Long barberoId, LocalDate fecha)
+    {
+        Map<Long, Integer> duraciones = new HashMap<>();
+        List<Map<String, String>> bloques = new ArrayList<>();
+        citaRepository.findByBarberoId(barberoId).stream()
+                .filter(c -> c.getFechaHora() != null && c.getFechaHora().toLocalDate().equals(fecha) && !esCancelada(c))
+                .sorted((a, b) -> a.getFechaHora().compareTo(b.getFechaHora()))
+                .forEach(c -> {
+                    LocalTime inicio = c.getFechaHora().toLocalTime();
+                    Map<String, String> bloque = new LinkedHashMap<>();
+                    bloque.put("inicio", inicio.toString());
+                    bloque.put("fin", inicio.plusMinutes(duracionServicio(c.getServicioId(), duraciones)).toString());
+                    bloques.add(bloque);
+                });
+        return bloques;
+    }
+
+    public EstadoCita estadoPorNombre(String nombre)
+    {
+        return estadoCitaRepository.findAll().stream()
+                .filter(e -> nombre.equalsIgnoreCase(e.getNombre()))
+                .findFirst()
+                .orElseGet(() -> estadoCitaRepository.save(new EstadoCita(null, nombre)));
+    }
+
+    private boolean esCancelada(Cita cita)
+    {
+        return cita.getEstadoCita() != null && "Cancelada".equalsIgnoreCase(cita.getEstadoCita().getNombre());
+    }
+
+    private int duracionServicio(Long servicioId, Map<Long, Integer> cache)
+    {
+        return cache.computeIfAbsent(servicioId, id -> duracionDe(comoMapa(obtenerDatosServicio(id))));
+    }
+
+    private int duracionDe(Map<?, ?> servicio)
+    {
+        if (servicio != null && servicio.get("duracion") instanceof Number n) return n.intValue();
+        return 30;
+    }
+
+    private void validarHorario(Long barberoId, LocalDateTime inicio, LocalDateTime fin)
+    {
+        List<?> horarios;
+        try {
+            horarios = webClientBuilder.build().get()
+                    .uri(barberosServiceUrl + "/barberos/" + barberoId + "/horarios")
+                    .retrieve().bodyToMono(List.class).block();
+        } catch (Exception e) {
+            return;
+        }
+        if (horarios == null) return;
+        String[] dias = {"LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO", "DOMINGO"};
+        String dia = dias[inicio.getDayOfWeek().getValue() - 1];
+        boolean dentro = horarios.stream().map(this::comoMapa).anyMatch(h -> h != null
+                && dia.equalsIgnoreCase(String.valueOf(h.get("diaSemana")).replace("É", "E").replace("Á", "A"))
+                && !inicio.toLocalTime().isBefore(LocalTime.parse(String.valueOf(h.get("horaInicio"))))
+                && !fin.toLocalTime().isAfter(LocalTime.parse(String.valueOf(h.get("horaFin"))))
+                && fin.toLocalDate().equals(inicio.toLocalDate()));
+        if (!dentro) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El barbero no atiende en ese horario");
+        }
+    }
+
+    private Map<?, ?> comoMapa(Object objeto)
+    {
+        return objeto instanceof Map<?, ?> m ? m : null;
     }
 
     private void enriquecer(Cita cita)

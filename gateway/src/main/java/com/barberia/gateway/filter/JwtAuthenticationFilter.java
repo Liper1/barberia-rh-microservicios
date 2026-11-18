@@ -1,5 +1,6 @@
 package com.barberia.gateway.filter;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -19,16 +20,6 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import reactor.core.publisher.Mono;
 
-/**
- * Filtro global del gateway que valida el token JWT emitido por service-auth.
- *
- * Reglas de acceso:
- *  - Rutas publicas (login, registro y Swagger): pasan sin token.
- *  - Resto de rutas: exigen cabecera "Authorization: Bearer <token>" valida.
- *  - Permisos por rol:
- *      * GET (lectura)            -> cualquier usuario autenticado
- *      * POST/PUT/DELETE (escritura) -> solo usuarios con rol ADMIN
- */
 @Component
 public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
@@ -37,79 +28,139 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        ServerHttpRequest request = exchange.getRequest();
+        ServerHttpRequest original = exchange.getRequest();
+        ServerHttpRequest request = original.mutate()
+                .headers(h -> {
+                    h.remove("X-Usuario");
+                    h.remove("X-Roles");
+                    h.remove("X-Usuario-Correo");
+                    h.remove("X-Usuario-Rol");
+                    h.remove("X-Cliente-Id");
+                    h.remove("X-Barbero-Id");
+                })
+                .build();
+        ServerWebExchange limpio = exchange.mutate().request(request).build();
+
         String path = request.getURI().getPath();
+        if (path.startsWith("/api/v1/")) {
+            path = path.substring(7);
+        }
+        HttpMethod metodo = request.getMethod();
 
         // Dejar pasar rutas publicas y las peticiones OPTIONS (preflight CORS)
-        if (esRutaPublica(path) || request.getMethod() == HttpMethod.OPTIONS) {
-            return chain.filter(exchange);
+        if (metodo == HttpMethod.OPTIONS || esRutaPublica(path, metodo)) {
+            return chain.filter(limpio);
         }
 
         // Debe venir la cabecera Authorization con formato Bearer
         String authHeader = request.getHeaders().getFirst("Authorization");
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return rechazar(exchange, HttpStatus.UNAUTHORIZED,
+            return rechazar(limpio, HttpStatus.UNAUTHORIZED,
                     "Falta el token. Envia la cabecera 'Authorization: Bearer <token>'");
         }
 
-        String token = authHeader.substring(7);
-
+        Claims claims;
         try {
-            // Valida la firma y la expiracion del token
-            Claims claims = Jwts.parserBuilder()
+            claims = Jwts.parserBuilder()
                     .setSigningKey(Keys.hmacShaKeyFor(secreto.getBytes()))
                     .build()
-                    .parseClaimsJws(token)
+                    .parseClaimsJws(authHeader.substring(7))
                     .getBody();
+        } catch (Exception e) {
+            return rechazar(limpio, HttpStatus.UNAUTHORIZED, "Token invalido o expirado");
+        }
+        if ("refresh".equals(claims.get("tipo", String.class))) {
+            return rechazar(limpio, HttpStatus.UNAUTHORIZED, "Token invalido o expirado");
+        }
 
+        String rol = claims.get("rol", String.class);
+        if (rol == null) {
             @SuppressWarnings("unchecked")
             List<String> roles = claims.get("roles", List.class);
-            if (roles == null) {
-                roles = List.of();
-            }
-
-            // Autorizacion por permisos: escritura solo para ADMIN
-            HttpMethod metodo = request.getMethod();
-            boolean esEscritura = metodo == HttpMethod.POST
-                    || metodo == HttpMethod.PUT
-                    || metodo == HttpMethod.DELETE
-                    || metodo == HttpMethod.PATCH;
-
-            if (esEscritura && !roles.contains("ADMIN")) {
-                return rechazar(exchange, HttpStatus.FORBIDDEN,
-                        "No tienes permisos para esta operacion (se requiere rol ADMIN)");
-            }
-
-            // Token valido: propaga usuario y roles a los microservicios por si los necesitan
-            ServerHttpRequest requestConUsuario = request.mutate()
-                    .header("X-Usuario", claims.getSubject())
-                    .header("X-Roles", String.join(",", roles))
-                    .build();
-
-            return chain.filter(exchange.mutate().request(requestConUsuario).build());
-
-        } catch (Exception e) {
-            return rechazar(exchange, HttpStatus.UNAUTHORIZED, "Token invalido o expirado");
+            rol = roles == null || roles.isEmpty() ? "" : roles.get(0);
         }
+        String clienteId = claims.get("clienteId") == null ? "0" : String.valueOf(claims.get("clienteId"));
+        String barberoId = claims.get("barberoId") == null ? "0" : String.valueOf(claims.get("barberoId"));
+
+        if (!permitido(rol, metodo, path, clienteId)) {
+            return rechazar(limpio, HttpStatus.FORBIDDEN, "No tienes permisos para esta operacion");
+        }
+
+        ServerHttpRequest.Builder conUsuario = request.mutate()
+                .header("X-Usuario", claims.getSubject())
+                .header("X-Roles", rol)
+                .header("X-Usuario-Correo", claims.getSubject())
+                .header("X-Usuario-Rol", rol);
+        if ("CLIENTE".equals(rol)) {
+            conUsuario.header("X-Cliente-Id", clienteId);
+        }
+        if ("BARBERO".equals(rol)) {
+            conUsuario.header("X-Barbero-Id", barberoId);
+        }
+        return chain.filter(limpio.mutate().request(conUsuario.build()).build());
     }
 
     /** Rutas que no requieren token. */
-    private boolean esRutaPublica(String path) {
-        return path.startsWith("/aut/")
+    private boolean esRutaPublica(String path, HttpMethod metodo) {
+        if (path.equals("/aut/login") || path.equals("/aut/registrar") || path.equals("/aut/refresh")
                 || path.contains("/v3/api-docs")
                 || path.startsWith("/swagger-ui")
                 || path.equals("/swagger-ui.html")
-                || path.startsWith("/webjars");
+                || path.startsWith("/webjars")) {
+            return true;
+        }
+        if (metodo != HttpMethod.GET) {
+            return false;
+        }
+        return path.equals("/servicios") || path.startsWith("/servicios/")
+                || path.equals("/barberos") || path.startsWith("/barberos/")
+                || path.equals("/citas/ocupadas")
+                || path.equals("/citas/estados")
+                || path.equals("/pagos/metodos");
+    }
+
+    private boolean permitido(String rol, HttpMethod metodo, String path, String clienteId) {
+        if (path.equals("/aut/yo")) {
+            return metodo == HttpMethod.GET;
+        }
+        if ("ADMIN".equals(rol)) {
+            return true;
+        }
+        if ("BARBERO".equals(rol)) {
+            return metodo == HttpMethod.GET && (empiezaCon(path, "/servicios") || empiezaCon(path, "/barberos")
+                    || empiezaCon(path, "/citas") || empiezaCon(path, "/pagos"));
+        }
+        if ("CLIENTE".equals(rol)) {
+            if (metodo == HttpMethod.POST) {
+                return path.equals("/citas") || path.equals("/pagos");
+            }
+            if (metodo == HttpMethod.PUT) {
+                return path.equals("/clientes/" + clienteId);
+            }
+            if (metodo == HttpMethod.GET) {
+                return path.equals("/citas") || path.equals("/pagos")
+                        || path.matches("/citas/\\d+") || path.matches("/pagos/\\d+")
+                        || path.matches("/pagos/cita/\\d+")
+                        || path.equals("/pagos/estados")
+                        || path.equals("/citas/cliente/" + clienteId)
+                        || path.equals("/clientes/" + clienteId);
+            }
+        }
+        return false;
+    }
+
+    private boolean empiezaCon(String path, String base) {
+        return path.equals(base) || path.startsWith(base + "/");
     }
 
     /** Corta la peticion devolviendo un JSON con el error. */
     private Mono<Void> rechazar(ServerWebExchange exchange, HttpStatus status, String mensaje) {
         exchange.getResponse().setStatusCode(status);
         exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        String body = "{\"error\": \"" + mensaje + "\"}";
+        String body = "{\"mensaje\": \"" + mensaje + "\"}";
         DataBuffer buffer = exchange.getResponse()
                 .bufferFactory()
-                .wrap(body.getBytes());
+                .wrap(body.getBytes(StandardCharsets.UTF_8));
         return exchange.getResponse().writeWith(Mono.just(buffer));
     }
 

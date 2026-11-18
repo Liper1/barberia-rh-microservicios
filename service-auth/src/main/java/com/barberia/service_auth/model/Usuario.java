@@ -46,4 +46,10 @@ public class Usuario
         inverseJoinColumns = @JoinColumn(name = "rol_id")
     )
     private Set<Rol> roles = new HashSet<>();
+
+    private String nombre;
+
+    private Long clienteId;
+
+    private Long barberoId;
 }

@@ -12,6 +12,12 @@ import com.barberia.service_pagos.config.ErrorResponse;
 @RestControllerAdvice
 public class GlobalExceptionHandler
 {
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> handleResponseStatus(org.springframework.web.server.ResponseStatusException ex)
+    {
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("mensaje", String.valueOf(ex.getReason())));
+    }
+
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ErrorResponse> handleRuntimeException(RuntimeException ex)
     {

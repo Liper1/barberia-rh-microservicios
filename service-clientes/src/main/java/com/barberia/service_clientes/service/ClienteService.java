@@ -35,6 +35,11 @@ public class ClienteService
         return clienteRepository.findByRut(rut);
     }
 
+    public Optional<Cliente> buscarPorEmail(String email)
+    {
+        return clienteRepository.findFirstByEmailIgnoreCase(email);
+    }
+
     @Transactional
     public Cliente guardar(Cliente cliente)
     {

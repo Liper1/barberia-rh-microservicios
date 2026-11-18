@@ -9,4 +9,6 @@ import com.barberia.service_clientes.model.Cliente;
 public interface ClienteRepository extends JpaRepository<Cliente, Long>
 {
     Optional<Cliente> findByRut(String rut);
+
+    Optional<Cliente> findFirstByEmailIgnoreCase(String email);
 }

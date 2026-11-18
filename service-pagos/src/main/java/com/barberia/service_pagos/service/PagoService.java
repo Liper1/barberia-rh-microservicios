@@ -1,8 +1,12 @@
 package com.barberia.service_pagos.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -140,6 +144,96 @@ public class PagoService
     public EstadoPago guardarEstado(EstadoPago estado)
     {
         return estadoPagoRepository.save(estado);
+    }
+
+    @Transactional
+    public synchronized Pago pagar(Pago pago, Long clienteId)
+    {
+        if (pago.getCitaId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "citaId es obligatorio");
+        }
+        Map<?, ?> cita = obtenerDatosCita(pago.getCitaId()) instanceof Map<?, ?> m ? m : null;
+        if (cita == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La cita no existe");
+        }
+        if (clienteId != null && !clienteId.equals(numero(cita.get("clienteId")))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Esta cita no es tuya");
+        }
+        String estadoCita = cita.get("estadoCita") instanceof Map<?, ?> e ? String.valueOf(e.get("nombre")) : "";
+        if ("Cancelada".equalsIgnoreCase(estadoCita)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La cita está cancelada");
+        }
+        boolean yaPagada = "Confirmada".equalsIgnoreCase(estadoCita) || "Completada".equalsIgnoreCase(estadoCita)
+                || pagoRepository.findByCitaId(pago.getCitaId()).stream()
+                        .anyMatch(p -> p.getEstadoPago() != null && "Pagado".equalsIgnoreCase(p.getEstadoPago().getNombre()));
+        if (yaPagada) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La cita ya está pagada");
+        }
+        Long metodoId = pago.getMetodoPagoId() != null ? pago.getMetodoPagoId()
+                : pago.getMetodoPago() == null ? null : pago.getMetodoPago().getId();
+        MetodoPago metodo = metodoId == null ? null : metodoPagoRepository.findById(metodoId).orElse(null);
+        if (metodo == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Método de pago inválido");
+        }
+        String tarjeta = pago.getTarjeta() == null ? "" : pago.getTarjeta().replaceAll("[\\s-]", "");
+        if (!tarjeta.matches("\\d{16}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La tarjeta debe tener 16 dígitos");
+        }
+        Object precio = cita.get("datosServicio") instanceof Map<?, ?> s ? s.get("precio") : null;
+        if (!(precio instanceof Number)) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No se pudo obtener el precio del servicio");
+        }
+        boolean rechazado = tarjeta.equals("4000000000000002");
+        Pago nuevo = new Pago();
+        nuevo.setCitaId(pago.getCitaId());
+        nuevo.setMonto(new BigDecimal(precio.toString()));
+        nuevo.setFechaPago(LocalDateTime.now());
+        nuevo.setMetodoPago(metodo);
+        nuevo.setEstadoPago(estadoPorNombre(rechazado ? "Rechazado" : "Pagado"));
+        nuevo.setObservaciones((rechazado ? "Pago rechazado por el emisor. " : "") + "Tarjeta terminada en " + tarjeta.substring(12));
+        Pago guardado = pagoRepository.save(nuevo);
+        if (!rechazado) {
+            confirmarCita(pago.getCitaId());
+        }
+        guardado.setDatosCita(obtenerDatosCita(guardado.getCitaId()));
+        return guardado;
+    }
+
+    public boolean esDelCliente(Pago pago, Long clienteId)
+    {
+        if (clienteId == null) return true;
+        Object cita = pago.getDatosCita() != null ? pago.getDatosCita() : obtenerDatosCita(pago.getCitaId());
+        return cita instanceof Map<?, ?> m && clienteId.equals(numero(m.get("clienteId")));
+    }
+
+    public EstadoPago estadoPorNombre(String nombre)
+    {
+        return estadoPagoRepository.findAll().stream()
+                .filter(e -> nombre.equalsIgnoreCase(e.getNombre()))
+                .findFirst()
+                .orElseGet(() -> estadoPagoRepository.save(new EstadoPago(null, nombre)));
+    }
+
+    private void confirmarCita(Long citaId)
+    {
+        List<?> estados = webClientBuilder.build().get()
+                .uri(citasServiceUrl + "/citas/estados")
+                .retrieve().bodyToMono(List.class).block();
+        Long confirmadaId = estados == null ? null : estados.stream()
+                .filter(e -> e instanceof Map<?, ?> m && "Confirmada".equalsIgnoreCase(String.valueOf(m.get("nombre"))))
+                .map(e -> numero(((Map<?, ?>) e).get("id")))
+                .findFirst().orElse(null);
+        if (confirmadaId == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No existe el estado Confirmada en citas");
+        }
+        webClientBuilder.build().put()
+                .uri(citasServiceUrl + "/citas/" + citaId + "/estado/" + confirmadaId)
+                .retrieve().bodyToMono(Object.class).block();
+    }
+
+    private Long numero(Object valor)
+    {
+        return valor instanceof Number n ? n.longValue() : null;
     }
 
     public Object obtenerDatosCita(Long citaId)

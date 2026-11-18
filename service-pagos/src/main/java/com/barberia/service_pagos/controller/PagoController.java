@@ -13,6 +13,9 @@ import org.springframework.hateoas.EntityModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.NonNull;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import jakarta.servlet.http.HttpServletRequest;
 import com.barberia.service_pagos.model.Pago;
 import com.barberia.service_pagos.service.PagoService;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.*;
@@ -26,11 +29,16 @@ public class PagoController
     @Autowired
     private PagoService pagoService;
 
+    @Autowired
+    private HttpServletRequest request;
+
     @GetMapping
     @Operation(summary = "Listar todos los pagos")
     public CollectionModel<EntityModel<Pago>> listar()
     {
+        Long clienteId = clienteDeSesion();
         List<EntityModel<Pago>> pagos = pagoService.listarTodos().stream()
+                .filter(p -> pagoService.esDelCliente(p, clienteId))
                 .map(p -> EntityModel.of(p,
                         linkTo(methodOn(PagoController.class).buscarPorId(p.getId())).withSelfRel(),
                         linkTo(methodOn(PagoController.class).listar()).withRel("pagos")))
@@ -48,6 +56,9 @@ public class PagoController
     {
         Pago pago = pagoService.buscarPorId(id)
                 .orElseThrow(() -> new RuntimeException("Pago no encontrado con ID: " + id));
+        if (!pagoService.esDelCliente(pago, clienteDeSesion())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Este pago no es tuyo");
+        }
         return EntityModel.of(pago,
                 linkTo(methodOn(PagoController.class).buscarPorId(id)).withSelfRel(),
                 linkTo(methodOn(PagoController.class).listar()).withRel("todos-los-pagos"),
@@ -58,7 +69,10 @@ public class PagoController
     @Operation(summary = "Pagos de una cita")
     public List<Pago> buscarPorCita(@PathVariable Long citaId)
     {
-        return pagoService.buscarPorCita(citaId);
+        Long clienteId = clienteDeSesion();
+        return pagoService.buscarPorCita(citaId).stream()
+                .filter(p -> pagoService.esDelCliente(p, clienteId))
+                .collect(Collectors.toList());
     }
 
     @GetMapping("/estado/{estadoId}")
@@ -70,10 +84,10 @@ public class PagoController
 
     @PostMapping
     @Operation(summary = "Registrar pago")
-    public ResponseEntity<EntityModel<Pago>> crear(@NonNull @Valid @RequestBody Pago pago)
+    public ResponseEntity<EntityModel<Pago>> crear(@NonNull @RequestBody Pago pago)
     {
-        Pago nuevo = pagoService.guardar(pago);
-        return ResponseEntity.ok(EntityModel.of(nuevo,
+        Pago nuevo = pagoService.pagar(pago, clienteDeSesion());
+        return ResponseEntity.status(HttpStatus.CREATED).body(EntityModel.of(nuevo,
                 linkTo(methodOn(PagoController.class).buscarPorId(nuevo.getId())).withSelfRel()));
     }
 
@@ -105,5 +119,11 @@ public class PagoController
         if (pagoService.buscarPorId(id).isEmpty()) return ResponseEntity.notFound().build();
         pagoService.eliminar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private Long clienteDeSesion()
+    {
+        String valor = request.getHeader("X-Cliente-Id");
+        return valor == null || valor.isBlank() ? null : Long.valueOf(valor);
     }
 }

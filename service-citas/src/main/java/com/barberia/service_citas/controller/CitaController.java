@@ -13,6 +13,11 @@ import org.springframework.hateoas.EntityModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.NonNull;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.LocalDate;
+import java.util.Map;
 import com.barberia.service_citas.model.Cita;
 import com.barberia.service_citas.service.CitaService;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.*;
@@ -26,11 +31,16 @@ public class CitaController
     @Autowired
     private CitaService citaService;
 
+    @Autowired
+    private HttpServletRequest request;
+
     @GetMapping
     @Operation(summary = "Listar todas las citas")
     public CollectionModel<EntityModel<Cita>> listar()
     {
+        Long clienteId = clienteDeSesion();
         List<EntityModel<Cita>> citas = citaService.listarTodas().stream()
+                .filter(c -> clienteId == null || clienteId.equals(c.getClienteId()))
                 .map(c -> EntityModel.of(c,
                         linkTo(methodOn(CitaController.class).buscarPorId(c.getId())).withSelfRel(),
                         linkTo(methodOn(CitaController.class).listar()).withRel("citas")))
@@ -48,6 +58,10 @@ public class CitaController
     {
         Cita cita = citaService.buscarPorId(id)
                 .orElseThrow(() -> new RuntimeException("Cita no encontrada con ID: " + id));
+        Long clienteId = clienteDeSesion();
+        if (clienteId != null && !clienteId.equals(cita.getClienteId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Esta cita no es tuya");
+        }
         return EntityModel.of(cita,
                 linkTo(methodOn(CitaController.class).buscarPorId(id)).withSelfRel(),
                 linkTo(methodOn(CitaController.class).listar()).withRel("todas-las-citas"),
@@ -77,11 +91,15 @@ public class CitaController
 
     @PostMapping
     @Operation(summary = "Crear cita (genera recordatorio automático 24h antes)")
-    public ResponseEntity<EntityModel<Cita>> crear(@NonNull @Valid @RequestBody Cita cita)
+    public ResponseEntity<EntityModel<Cita>> crear(@NonNull @RequestBody Cita cita)
     {
-        Cita nueva = citaService.guardar(cita);
-        if (nueva == null) return ResponseEntity.badRequest().build();
-        return ResponseEntity.ok(EntityModel.of(nueva,
+        Long clienteId = clienteDeSesion();
+        if (clienteId != null) cita.setClienteId(clienteId);
+        if (cita.getClienteId() == null || cita.getBarberoId() == null || cita.getServicioId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "clienteId, barberoId, servicioId y fechaHora son obligatorios");
+        }
+        Cita nueva = citaService.crear(cita);
+        return ResponseEntity.status(HttpStatus.CREATED).body(EntityModel.of(nueva,
                 linkTo(methodOn(CitaController.class).buscarPorId(nueva.getId())).withSelfRel()));
     }
 
@@ -114,5 +132,17 @@ public class CitaController
         if (citaService.buscarPorId(id).isEmpty()) return ResponseEntity.notFound().build();
         citaService.eliminar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/ocupadas")
+    public List<Map<String, String>> ocupadas(@RequestParam Long barberoId, @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate fecha)
+    {
+        return citaService.ocupadas(barberoId, fecha);
+    }
+
+    private Long clienteDeSesion()
+    {
+        String valor = request.getHeader("X-Cliente-Id");
+        return valor == null || valor.isBlank() ? null : Long.valueOf(valor);
     }
 }

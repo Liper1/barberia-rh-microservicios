@@ -11,4 +11,6 @@ public class AuthRequest
 {
     private String nombreUsuario;
     private String contrasena;
+    private String correo;
+    private String clave;
 }

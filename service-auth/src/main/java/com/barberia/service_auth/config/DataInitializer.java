@@ -56,6 +56,31 @@ public class DataInitializer {
                 authService.registrar(cliente);
                 System.out.println("Cliente user created: cliente / cliente123");
             }
+
+            Rol barberoRole = rolRepository.findByNombreRol("BARBERO")
+                    .orElseGet(() -> {
+                        Rol role = new Rol();
+                        role.setNombreRol("BARBERO");
+                        return rolRepository.save(role);
+                    });
+
+            crearSiNoExiste(usuarioRepository, authService, "admin@duoc.cl", "admin123", "Administrador", adminRole);
+            crearSiNoExiste(usuarioRepository, authService, "barbero@duoc.cl", "barbero1", "Barbero Duoc", barberoRole);
+            crearSiNoExiste(usuarioRepository, authService, "cliente@gmail.com", "cliente1", "Cliente Demo", clienteRole);
         };
+    }
+
+    private void crearSiNoExiste(UsuarioRepository usuarioRepository, AuthService authService,
+            String correo, String clave, String nombre, Rol rol) {
+        if (usuarioRepository.findByCorreoIgnoreCase(correo).isPresent()) {
+            return;
+        }
+        Usuario usuario = new Usuario();
+        usuario.setNombreUsuario(correo);
+        usuario.setCorreo(correo);
+        usuario.setContrasena(clave);
+        usuario.setNombre(nombre);
+        usuario.setRoles(new HashSet<>(Arrays.asList(rol)));
+        authService.registrar(usuario);
     }
 }
