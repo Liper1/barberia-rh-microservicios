@@ -18,7 +18,7 @@ citas (8084), pagos (8085). Recordatorios y el resto NO hacen falta (crear cita 
     `citas/cliente/{id}`, `citas/barbero/{id}`, `citas/ocupadas`, `citas/estados`, `pagos/cita/{id}`, `pagos/metodos`, `pagos/estados`.
   - Recomendación: para el catálogo usar `servicios/activos` y `barberos/activos` (arreglos simples).
 - Objetos sueltos (`GET x/{id}`, `POST`) vienen con `_links` extra: ignorarlo.
-- Fecha-hora `"YYYY-MM-DDTHH:mm:ss"` (hora local de Chile, sin zona). Horas de horario `"HH:mm:ss"`. Horas en `ocupadas`: `"HH:mm"`.
+- Fecha-hora `"YYYY-MM-DDTHH:mm:ss"` (hora local de Chile, sin zona; `fechaPago` puede traer fracción de segundos, p. ej. `"2026-12-01T13:35:43.6186653"`). Horas de horario `"HH:mm:ss"`. Horas en `ocupadas`: `"HH:mm"`.
 - Precios: número decimal (`5000.0` o `5000.00`), en CLP.
 - Errores:
   - Gateway (401/403): `{"mensaje": "..."}`.
@@ -49,9 +49,9 @@ El gateway borra los headers que mande el navegador y reenvía `X-Usuario-Correo
 - `POST aut/login` `{"correo": "...", "clave": "..."}` (también acepta `{"nombreUsuario", "contrasena"}`) → 200:
   ```json
   {"accessToken": "eyJ...", "refreshToken": "eyJ...", "expiraEn": 900,
-   "usuario": {"id": 4, "nombre": "Cliente Demo", "correo": "cliente@gmail.com", "rol": "CLIENTE", "clienteId": 6, "barberoId": null}}
+   "usuario": {"id": 5, "nombre": "Cliente Demo", "correo": "cliente@gmail.com", "rol": "CLIENTE", "clienteId": 6, "barberoId": null}}
   ```
-  401 `{"mensaje": "Correo o clave incorrectos"}`. `clienteId` solo para CLIENTE, `barberoId` solo para BARBERO.
+  401 `{"mensaje": "Correo o clave incorrectos"}`. Ejemplo BARBERO: `"usuario": {"id": 4, "nombre": "Barbero Duoc", "correo": "barbero@duoc.cl", "rol": "BARBERO", "clienteId": null, "barberoId": 6}`. `clienteId` solo para CLIENTE, `barberoId` solo para BARBERO.
   El access token dura **15 min** (`expiraEn` en segundos); el refresh, 7 días.
 - `POST aut/refresh` `{"refreshToken": "..."}` → mismo formato que login (par nuevo). 401 si es inválido o vencido.
   No hay rotación con lista negra: el refresh anterior sigue sirviendo hasta que vence.
@@ -80,7 +80,9 @@ El gateway borra los headers que mande el navegador y reenvía `X-Usuario-Correo
   `POST barberos/{id}/horarios` `{"diaSemana", "horaInicio": "09:00", "horaFin": "18:00"}`, `DELETE barberos/horarios/{horarioId}`.
 
 ## Citas (`citas`)
-- `GET citas/ocupadas?barberoId=1&fecha=2026-12-05` (público) → `[{"inicio": "10:00", "fin": "10:30"}]` (excluye canceladas).
+- `GET citas/ocupadas?barberoId=1&fecha=2026-12-05` (público) → `[{"inicio": "10:00", "fin": "10:30"}]` (excluye canceladas; `[]` si no hay).
+- Mensajes reales de error al crear: "La fecha y hora deben ser futuras" (400), "El barbero no atiende en ese horario" (400),
+  "El barbero ya tiene una cita en ese horario" (409), "El barbero no existe o no está activo" (400), "El servicio no existe o no está activo" (400).
 - `POST citas` (CLIENTE / ADMIN) `{"barberoId": 1, "servicioId": 1, "fechaHora": "2026-12-05T10:00:00", "observaciones": "..."}` → **201** cita en estado **"Pendiente"**.
   Para CLIENTE el `clienteId` lo pone el servidor (desde el token); ADMIN debe mandar `clienteId`.
   Reglas: fecha futura (400), barbero y servicio existen y activos (400), dentro del horario del barbero ese día (400
@@ -103,10 +105,12 @@ El gateway borra los headers que mande el navegador y reenvía `X-Usuario-Correo
   (también acepta `"metodoPago": {"id": 3}` en vez de `metodoPagoId`). El **monto lo pone el servidor** (precio del servicio).
   Tarjeta: 16 dígitos (se permiten espacios/guiones). `4000000000000002` → pago con estado **"Rechazado"** (sigue
   siendo 201; la cita queda "Pendiente" y se puede reintentar). Cualquier otra → **"Pagado"** y la cita pasa a **"Confirmada"**.
-  Errores: 400 (método o tarjeta inválidos), 403 (cita ajena), 404 (cita no existe), 409 (cita ya pagada o cancelada).
+  Errores: 400 (método o tarjeta inválidos, mensaje "La tarjeta debe tener 16 dígitos"), 403 (cita ajena),
+  404 (cita no existe), 409 ("La cita ya está pagada" o "La cita está cancelada").
+- Rechazado → observaciones `"Pago rechazado por el emisor. Tarjeta terminada en 0002"`.
 - Pago:
   ```json
-  {"id": 6, "citaId": 9, "monto": 5000.00, "fechaPago": "2026-12-01T12:00:00", "observaciones": "Tarjeta terminada en 1111",
+  {"id": 11, "citaId": 12, "monto": 5000.0, "fechaPago": "2026-12-01T13:35:43.6186653", "observaciones": "Tarjeta terminada en 1111",
    "metodoPago": {"id": 3, "nombre": "Tarjeta de crédito"}, "estadoPago": {"id": 2, "nombre": "Pagado"}, "datosCita": {...cita...}}
   ```
 - `GET pagos` (HAL), `GET pagos/{id}`, `GET pagos/cita/{citaId}` (arreglo), `GET pagos/estado/{estadoId}`.
