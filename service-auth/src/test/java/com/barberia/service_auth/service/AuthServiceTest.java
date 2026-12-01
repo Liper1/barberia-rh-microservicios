@@ -14,7 +14,9 @@ import com.barberia.service_auth.model.Usuario;
 import com.barberia.service_auth.repository.UsuarioRepository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -69,23 +71,24 @@ class AuthServiceTest
 
         Usuario usuario = new Usuario();
         usuario.setNombreUsuario("felipe");
+        usuario.setCorreo("felipe@duoc.cl");
         usuario.setContrasena("hash-cifrado");
         usuario.getRoles().add(rol);
 
         // Simulamos que el usuario existe en la base de datos
-        when(usuarioRepository.findByNombreUsuario("felipe")).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByCorreoIgnoreCase("felipe@duoc.cl")).thenReturn(Optional.of(usuario));
         // Simulamos que la contraseña ingresada coincide con el hash guardado
         when(passwordEncoder.matches("1234", "hash-cifrado")).thenReturn(true);
         // Simulamos la generación del token
-        when(jwtService.generarToken(eq("felipe"), anyList())).thenReturn("token-jwt-simulado");
+        when(jwtService.generarAccess(eq("felipe@duoc.cl"), anyList(), eq("ADMIN"), isNull(), isNull())).thenReturn("token-jwt-simulado");
 
         // --- 2. EJECUCIÓN ---
-        String token = authService.login("felipe", "1234");
+        String token = authService.login("felipe@duoc.cl", "1234");
 
         // --- 3. VERIFICACIÓN ---
         assertEquals("token-jwt-simulado", token);
         // El token debe generarse con el usuario y sus roles
-        verify(jwtService, times(1)).generarToken("felipe", List.of("ADMIN"));
+        verify(jwtService, times(1)).generarAccess("felipe@duoc.cl", List.of("ADMIN"), "ADMIN", null, null);
     }
 
     @Test
@@ -105,6 +108,6 @@ class AuthServiceTest
         // El login debe fallar lanzando una excepción
         assertThrows(RuntimeException.class, () -> authService.login("felipe", "clave-mala"));
         // El token NUNCA debe generarse con credenciales inválidas
-        verify(jwtService, never()).generarToken(anyString(), anyList());
+        verify(jwtService, never()).generarAccess(anyString(), anyList(), any(), any(), any());
     }
 }
